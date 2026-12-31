@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-weather="aurora">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="description" content="AbyssGlow 赛博深海发光水族箱：点屏幕喂发光水母、切换极光/暴雨/星河/午夜天气，并内置给代码小白的上帝模式代码透视镜。" />
+  <title>AbyssGlow · 赛博深海发光水族箱</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- 主舞台：全屏深海画布（所有水母、鱼群、极光、雨滴都画在这里） -->
+  <main class="stage" aria-label="赛博深海发光水族箱互动区域">
+    <canvas id="aquarium" aria-label="互动发光深海水族箱，点击或拖动即可互动"></canvas>
+
+    <!-- 左上角：标题与实时生态计数 -->
+    <header class="hud hud-top-left" aria-label="水族箱状态">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <div class="brand-text">
+          <h1>AbyssGlow</h1>
+          <span class="brand-sub">赛博深海 · 发光水族箱</span>
+        </div>
+      </div>
+      <div class="stats" aria-live="polite">
+        <span class="stat-pill" title="当前水母数量">
+          <span class="stat-label">水母</span>
+          <strong id="stat-jelly">7</strong>
+        </span>
+        <span class="stat-pill" title="当前荧光鱼数量">
+          <span class="stat-label">荧光鱼</span>
+          <strong id="stat-fish">16</strong>
+        </span>
+        <span class="stat-pill" title="累计投喂光球数">
+          <span class="stat-label">已投喂</span>
+          <strong id="stat-fed">0</strong>
+        </span>
+      </div>
+    </header>
+
+    <!-- 右上角：功能快捷按钮（音效 / 明信片留念 / 沉浸模式 / 上帝模式） -->
+    <nav class="hud hud-top-right" aria-label="快捷工具">
+      <button id="btn-sound" class="glass-btn" type="button" aria-pressed="false" title="开关深海环境音效 (快捷键 M)">
+        <span class="btn-icon" aria-hidden="true">🔇</span>
+        <span class="btn-label">音效</span>
+      </button>
+      <button id="btn-snapshot" class="glass-btn" type="button" title="生成此刻的深海明信片">
+        <span class="btn-icon" aria-hidden="true">📷</span>
+        <span class="btn-label">留念</span>
+      </button>
+      <button id="btn-zen" class="glass-btn" type="button" aria-pressed="false" title="隐藏界面纯享深海 (快捷键 H)">
+        <span class="btn-icon" aria-hidden="true">👁️</span>
+        <span class="btn-label">沉浸</span>
+      </button>
+      <button id="btn-god" class="glass-btn accent-btn" type="button" aria-expanded="false" aria-controls="god-drawer" title="打开代码透视镜 (快捷键 G)">
+        <span class="btn-icon" aria-hidden="true">✨</span>
+        <span class="btn-label">上帝模式</span>
+        <span id="quest-badge" class="quest-badge" aria-label="待完成小任务数量">3</span>
+      </button>
+    </nav>
+
+    <!-- 沉浸模式下的微弱恢复按钮 -->
+    <button id="btn-zen-exit" class="zen-exit" type="button" hidden title="恢复界面 (快捷键 H)">
+      👁️ 显示界面
+    </button>
+
+    <!-- 底部提示语（第一次互动后会自动淡出，不打扰欣赏） -->
+    <div id="hint-toast" class="hint-toast" role="status">
+      点击屏幕投喂发光水母 · 拖动制造发光海流
+    </div>
+
+    <!-- 小任务达成通知气泡 -->
+    <div id="quest-toast-container" class="quest-toast-container" aria-live="polite"></div>
+
+    <!-- 底部悬浮玻璃控制台：天气切换 + 鼠标互动模式 -->
+    <section class="hud dock" aria-label="天气与互动控制">
+      <div class="dock-group" role="group" aria-label="切换海面天气">
+        <button class="dock-btn" type="button" data-weather="aurora" aria-pressed="true" title="极光 (快捷键 1)">
+          <span aria-hidden="true">🌌</span><span>极光</span>
+        </button>
+        <button class="dock-btn" type="button" data-weather="storm" aria-pressed="false" title="暴雨 (快捷键 2)">
+          <span aria-hidden="true">⛈️</span><span>暴雨</span>
+        </button>
+        <button class="dock-btn" type="button" data-weather="starfall" aria-pressed="false" title="星河 (快捷键 3)">
+          <span aria-hidden="true">🌠</span><span>星河</span>
+        </button>
+        <button class="dock-btn" type="button" data-weather="midnight" aria-pressed="false" title="午夜 (快捷键 4)">
+          <span aria-hidden="true">🌙</span><span>午夜</span>
+        </button>
+      </div>
+
+      <span class="dock-divider" aria-hidden="true"></span>
+
+      <div class="dock-group" role="group" aria-label="选择点击屏幕的效果">
+        <button class="dock-btn" type="button" data-mode="feed" aria-pressed="true" title="点击掉落发光食球">
+          <span aria-hidden="true">🫧</span><span>投喂</span>
+        </button>
+        <button class="dock-btn" type="button" data-mode="swirl" aria-pressed="false" title="拖动搅动深海发光水流">
+          <span aria-hidden="true">🌀</span><span>搅水</span>
+        </button>
+        <button class="dock-btn" type="button" data-mode="spawn" aria-pressed="false" title="点击召唤一只新水母">
+          <span aria-hidden="true">🪼</span><span>召唤</span>
+        </button>
+      </div>
+
+      <button id="btn-quick-spawn" class="dock-btn dock-quick" type="button" title="立刻多放一只水母进水族箱">
+        + 放只水母
+      </button>
+    </section>
+
+    <!-- 右侧抽屉：给零基础小白看的「上帝模式 · 代码透视镜」 -->
+    <aside id="god-drawer" class="god-drawer" aria-label="上帝模式与代码透视镜" hidden>
+      <div class="drawer-header">
+        <div>
+          <h2>✨ 上帝模式 · 代码透视镜</h2>
+          <p class="drawer-intro">别怕代码！拖动滑块，看下面的<strong>真实 JS 变量</strong>怎么实时改写整片深海世界。</p>
+        </div>
+        <button id="btn-close-god" class="icon-close" type="button" aria-label="关闭上帝模式">✕</button>
+      </div>
+
+      <div class="drawer-body">
+        <!-- 1. 洋流速度 -->
+        <div class="control-card">
+          <div class="control-top">
+            <label for="slider-current">🌊 洋流速度</label>
+            <span id="val-current" class="control-value">1.0</span>
+          </div>
+          <input id="slider-current" type="range" min="0" max="2.6" step="0.1" value="1.0" />
+          <code class="code-line"><span class="tok-obj">config</span>.<span class="tok-prop">currentSpeed</span> <span class="tok-op">=</span> <span id="code-current" class="tok-num">1.0</span><span class="tok-punc">;</span></code>
+          <p class="control-desc">控制海水的流动快慢，调到 0 海底瞬间像静止的琥珀。</p>
+        </div>
+
+        <!-- 2. 水母律动 -->
+        <div class="control-card">
+          <div class="control-top">
+            <label for="slider-pulse">🪼 水母律动</label>
+            <span id="val-pulse" class="control-value">1.0</span>
+          </div>
+          <input id="slider-pulse" type="range" min="0.4" max="2.4" step="0.1" value="1.0" />
+          <code class="code-line"><span class="tok-obj">config</span>.<span class="tok-prop">jellyPulse</span> <span class="tok-op">=</span> <span id="code-pulse" class="tok-num">1.0</span><span class="tok-punc">;</span></code>
+          <p class="control-desc">数字越大，水母一缩一放游得越欢快，触手也甩得更飘逸。</p>
+        </div>
+
+        <!-- 3. 荧光强度 -->
+        <div class="control-card">
+          <div class="control-top">
+            <label for="slider-glow">💡 荧光强度</label>
+            <span id="val-glow" class="control-value">1.2</span>
+          </div>
+          <input id="slider-glow" type="range" min="0.3" max="2.2" step="0.1" value="1.2" />
+          <code class="code-line"><span class="tok-obj">config</span>.<span class="tok-prop">glowIntensity</span> <span class="tok-op">=</span> <span id="code-glow" class="tok-num">1.2</span><span class="tok-punc">;</span></code>
+          <p class="control-desc">调节生物发光的光晕倍率，拉满就像掉进了赛博霓虹海底。</p>
+        </div>
+
+        <!-- 4. 时间流速 -->
+        <div class="control-card">
+          <div class="control-top">
+            <label for="slider-time">⏳ 时间流速</label>
+            <span id="val-time" class="control-value">1.0</span>
+          </div>
+          <input id="slider-time" type="range" min="0.15" max="2.2" step="0.05" value="1.0" />
+          <code class="code-line"><span class="tok-obj">config</span>.<span class="tok-prop">timeScale</span> <span class="tok-op">=</span> <span id="code-time" class="tok-num">1.00</span><span class="tok-punc">;</span></code>
+          <p class="control-desc">拉到 0.4 以下就是电影慢镜头！每只水母的呼吸都清晰可见。</p>
+        </div>
+
+        <!-- 5. 鱼群好奇心 -->
+        <div class="control-card">
+          <div class="control-top">
+            <label for="slider-attract">🐟 鱼群好奇心</label>
+            <span id="val-attract" class="control-value">0.6</span>
+          </div>
+          <input id="slider-attract" type="range" min="-1.0" max="1.8" step="0.1" value="0.6" />
+          <code class="code-line"><span class="tok-obj">config</span>.<span class="tok-prop">cursorAttract</span> <span class="tok-op">=</span> <span id="code-attract" class="tok-num">0.6</span><span class="tok-punc">;</span></code>
+          <p class="control-desc">正数会让荧光鱼追着你的鼠标跑；改成负数它们就会害羞躲开。</p>
+        </div>
+
+        <!-- 6. 彩虹变异 -->
+        <div class="control-card control-card-toggle">
+          <div class="control-toggle-row">
+            <label for="toggle-rainbow">🌈 彩虹变异模式</label>
+            <label class="switch">
+              <input id="toggle-rainbow" type="checkbox" />
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+          <code class="code-line"><span class="tok-obj">config</span>.<span class="tok-prop">rainbowMode</span> <span class="tok-op">=</span> <span id="code-rainbow" class="tok-bool">false</span><span class="tok-punc">;</span></code>
+          <p class="control-desc">布尔值开关：只有 true（开）和 false（关）两种状态。</p>
+        </div>
+
+        <!-- 快捷魔法按钮 -->
+        <div class="drawer-actions">
+          <button id="btn-preset" class="drawer-btn" type="button">🎲 随机奇遇配方</button>
+          <button id="btn-reset" class="drawer-btn" type="button">↺ 恢复默认</button>
+          <button id="btn-miracle" class="drawer-btn drawer-btn-primary" type="button">🧪 召唤深海奇观</button>
+        </div>
+        <p id="preset-name" class="preset-hint" aria-live="polite">当前配方：默认 · 极光呼吸</p>
+
+        <!-- 新手探索小任务 -->
+        <section class="quest-box" aria-label="新手探索小任务">
+          <h3>🎯 新手探索小任务</h3>
+          <ul class="quest-list">
+            <li id="quest-feed" class="quest-item">
+              <span class="quest-check" aria-hidden="true">○</span>
+              <span>投喂 5 次发光食球，看水母发光成长 (<strong id="quest-feed-count">0</strong>/5)</span>
+            </li>
+            <li id="quest-storm" class="quest-item">
+              <span class="quest-check" aria-hidden="true">○</span>
+              <span>切换一次「暴雨」天气，看闪电与海面雨滴</span>
+            </li>
+            <li id="quest-slowmo" class="quest-item">
+              <span class="quest-check" aria-hidden="true">○</span>
+              <span>把「时间流速」调到 ≤ 0.4，体验电影慢镜头</span>
+            </li>
+          </ul>
+        </section>
+
+        <!-- 一句话彩蛋提示 -->
+        <p class="drawer-footer-tip">
+          小彩蛋：双击桌面上的 <code>index.html</code> 也能离线玩；按 <code>Space</code> 键可以直接撒一场光球雨！
+        </p>
+      </div>
+    </aside>
+  </main>
+
+  <!-- 原生 <dialog> 明信片留念弹窗 -->
+  <dialog id="snapshot-dialog" class="snapshot-dialog" aria-labelledby="snapshot-title">
+    <div class="snapshot-card">
+      <div class="snapshot-header">
+        <h2 id="snapshot-title">📷 深海明信片已冲洗好</h2>
+        <button id="btn-close-snapshot" class="icon-close" type="button" aria-label="关闭明信片弹窗">✕</button>
+      </div>
+      <div class="snapshot-preview-wrap">
+        <img id="snapshot-img" alt="AbyssGlow 赛博深海水族箱明信片预览" />
+      </div>
+      <div class="snapshot-actions">
+        <span class="snapshot-tip">点击下载保存 PNG，直接发给朋友炫耀你的水族箱</span>
+        <div class="snapshot-btns">
+          <a id="btn-download-snapshot" class="glass-btn accent-btn" download="AbyssGlow-postcard.png" href="#">
+            ⬇ 下载明信片
+          </a>
+          <button id="btn-snapshot-done" class="glass-btn" type="button">继续观赏</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 按顺序加载经典脚本（不用 ES Module，这样直接双击本地 index.html 也能零报错运行） -->
+  <script src="audio.js"></script>
+  <script src="creatures.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
